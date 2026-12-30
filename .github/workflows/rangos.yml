@@ -1,0 +1,46 @@
+{
+  "name": "Publicar directorio Umbral 13",
+  "on": {
+    "workflow_dispatch": {},
+    "schedule": [{"cron": "3,13,23,33,43,53 * * * *"}]
+  },
+  "permissions": {},
+  "concurrency": {"group": "purru-rangos-pages", "cancel-in-progress": false},
+  "jobs": {
+    "snapshot": {
+      "runs-on": "ubuntu-latest",
+      "timeout-minutes": 8,
+      "permissions": {"contents": "read", "pages": "read"},
+      "steps": [
+        {"uses": "actions/checkout@v4", "with": {"persist-credentials": false}},
+        {"uses": "actions/setup-python@v5", "with": {"python-version": "3.12"}},
+        {"uses": "actions/configure-pages@v5"},
+        {"name": "Pruebas locales sin red ni credenciales", "run": "python -m unittest discover -s tests"},
+        {
+          "name": "Obtener y validar �nicamente los tres roles",
+          "env": {
+            "DISCORD_BOT_TOKEN": "${{ secrets.DISCORD_BOT_TOKEN }}",
+            "DISCORD_GUILD_ID": "${{ secrets.DISCORD_GUILD_ID }}",
+            "DISCORD_PARTNER_ROLE_ID": "${{ secrets.DISCORD_PARTNER_ROLE_ID }}",
+            "DISCORD_HELPER_ROLE_ID": "${{ secrets.DISCORD_HELPER_ROLE_ID }}",
+            "DISCORD_VOICE_ROLE_ID": "${{ secrets.DISCORD_VOICE_ROLE_ID }}"
+          },
+          "run": "python bridge.py --una-vez --salida _site/rangos.json\npython validate.py _site/rangos.json"
+        },
+        {
+          "uses": "actions/upload-pages-artifact@v3",
+          "with": {"path": "_site", "retention-days": 1}
+        }
+      ]
+    },
+    "deploy": {
+      "needs": "snapshot",
+      "if": "${{ success() }}",
+      "runs-on": "ubuntu-latest",
+      "timeout-minutes": 5,
+      "permissions": {"pages": "write", "id-token": "write"},
+      "environment": {"name": "github-pages", "url": "${{ steps.deployment.outputs.page_url }}"},
+      "steps": [{"name": "Publicar el artefacto validado", "id": "deployment", "uses": "actions/deploy-pages@v4"}]
+    }
+  }
+}

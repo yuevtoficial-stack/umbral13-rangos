@@ -1,0 +1,9 @@
+# Local-only transient files. Never commit credentials, guild/role IDs, or live names.
+.env
+.env.*
+!.env.example
+_site/
+salida/
+*.tmp
+__pycache__/
+*.pyc
